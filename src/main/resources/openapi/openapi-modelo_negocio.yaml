@@ -1,25 +1,25 @@
 openapi: 3.0.3
 info:
-  title: API de Microservicio de Entregas
+  title: API de Gestión de Entregas Logísticas
   description: >
-    Microservicio responsable de gestionar las entregas (envíos) dentro del sistema
-    de tienda de componentes de computadoras.
+    API para la gestión de entregas vinculadas a clientes registrados.
+    Permite el registro, actualización y seguimiento de órdenes.
   version: 1.0.0
 
 servers:
-  - url: http://localhost:8089
-    description: Servidor de desarrollo local
+  - url: http://localhost:8092
+    description: Servidor local de desarrollo
 
 tags:
   - name: Entregas
-    description: Operaciones relacionadas con la gestión de entregas
+    description: Operaciones sobre las guías de despacho y entregas
 
 paths:
   /api/entregas:
     get:
       tags:
         - Entregas
-      summary: Lista todas las entregas
+      summary: Lista todas las entregas registradas
       operationId: listarEntregas
       responses:
         "200":
@@ -34,10 +34,9 @@ paths:
     post:
       tags:
         - Entregas
-      summary: Crea una nueva entrega
+      summary: Registra una nueva entrega vinculada a un cliente
       operationId: crearEntrega
       requestBody:
-        description: Datos necesarios para registrar una entrega.
         required: true
         content:
           application/json:
@@ -46,12 +45,6 @@ paths:
       responses:
         "201":
           description: Entrega creada exitosamente.
-          headers:
-            Location:
-              description: La URL para acceder a la entrega recién creada.
-              schema:
-                type: string
-                format: uri
           content:
             application/json:
               schema:
@@ -61,18 +54,16 @@ paths:
     put:
       tags:
         - Entregas
-      summary: Actualiza una entrega existente por su ID
+      summary: Actualiza los datos o estado de una entrega
       operationId: actualizarEntrega
       parameters:
         - name: id
           in: path
-          description: ID de la entrega a actualizar.
           required: true
           schema:
             type: integer
             format: int64
       requestBody:
-        description: Datos de la entrega con los cambios a aplicar.
         required: true
         content:
           application/json:
@@ -86,113 +77,85 @@ paths:
               schema:
                 $ref: "#/components/schemas/EntregaDto"
         "404":
-          description: No se encontró la entrega con el ID especificado.
+          description: No se encontró la entrega.
 
 components:
   schemas:
     EntregaDto:
       type: object
-      description: Representa una entrega (envío) registrada en el sistema.
       required:
         - orderId
         - address
         - status
+        - clienteId
+        - clienteNombre
       properties:
         id:
           type: integer
           format: int64
-          description: Identificador único de la entrega.
-          readOnly: true
         orderId:
           type: integer
           format: int64
-          description: ID de la orden asociada a la entrega.
+        clienteId:
+          type: integer
+          format: int64
+          description: ID del cliente asociado.
+        clienteNombre:
+          type: string
+          description: Nombre del cliente recuperado de la base de datos.
         address:
           type: string
-          description: Dirección a la que se debe realizar la entrega.
-          maxLength: 255
         status:
           type: string
-          description: Estado actual de la entrega.
-          enum:
-            - PENDIENTE
-            - ENVIADO
-            - ENTREGADO
-            - CANCELADO
+          enum: [ PENDIENTE, ENVIADO, ENTREGADO, CANCELADO ]
         trackingNumber:
           type: string
-          description: Número de seguimiento del envío.
-          nullable: true
-        email:
-          type: string
-          format: email
-          description: Correo electrónico del cliente.
           nullable: true
 
     EntregaCreateRequest:
       type: object
-      description: Datos para crear una entrega.
       required:
         - orderId
         - address
         - status
+        - clienteId
       properties:
         orderId:
           type: integer
           format: int64
-          description: ID de la orden asociada a la entrega.
+        clienteId:
+          type: integer
+          format: int64
         address:
           type: string
-          description: Dirección a la que se debe realizar la entrega.
           maxLength: 255
         status:
           type: string
-          description: Estado inicial de la entrega.
-          enum:
-            - PENDIENTE
-            - ENVIADO
-            - ENTREGADO
-            - CANCELADO
+          enum: [ PENDIENTE, ENVIADO, ENTREGADO, CANCELADO ]
         trackingNumber:
           type: string
-          description: Número de seguimiento del envío.
-          nullable: true
-        email:
-          type: string
-          format: email
-          description: Correo electrónico del cliente.
           nullable: true
 
     EntregaUpdateRequest:
       type: object
-      description: Datos para actualizar una entrega existente.
       required:
         - orderId
         - address
         - status
+        - clienteId
       properties:
         orderId:
           type: integer
           format: int64
-          description: ID de la orden asociada a la entrega.
+        clienteId:
+          type: integer
+          format: int64
         address:
           type: string
-          description: Dirección a la que se debe realizar la entrega.
           maxLength: 255
         status:
           type: string
-          description: Estado actual de la entrega.
-          enum:
-            - PENDIENTE
-            - ENVIADO
-            - ENTREGADO
-            - CANCELADO
+          enum: [ PENDIENTE, ENVIADO, ENTREGADO, CANCELADO ]
         trackingNumber:
           type: string
-          description: Número de seguimiento del envío.
-          nullable: true
-        email:
-          type: string
-          format: email
-          description: Correo electrónico del cliente.
           nullable: true

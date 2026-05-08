@@ -25,6 +25,10 @@ public class Entrega {
     @Column(nullable = false)
     private Long orderId;
 
+    @ManyToOne
+    @JoinColumn(name = "cliente_id", nullable = false)
+    private Cliente cliente;
+
     @Column(nullable = false, length = 255)
     private String address;
 
@@ -33,7 +37,4 @@ public class Entrega {
     private Estado status;
 
     private String trackingNumber;
-
-    @Column(length = 100)
-    private String email;
 }

@@ -1,6 +1,8 @@
 package ec.edu.uteq.microservicios.msusuarios.service.impl;
 
+import ec.edu.uteq.microservicios.msusuarios.model.Cliente;
 import ec.edu.uteq.microservicios.msusuarios.model.Entrega;
+import ec.edu.uteq.microservicios.msusuarios.repository.ClienteRepository;
 import ec.edu.uteq.microservicios.msusuarios.repository.EntregaRepository;
 import ec.edu.uteq.microservicios.msusuarios.service.EntregaService;
 import ec.edu.uteq.microservicios.msusuarios.service.EmailService;
@@ -15,10 +17,12 @@ import java.util.Optional;
 public class EntregaServiceImpl implements EntregaService {
 
     private final EntregaRepository repo;
+    private final ClienteRepository repoCliente;
     private final EmailService emailService;
 
-    public EntregaServiceImpl(EntregaRepository repo, EmailService emailService) {
+    public EntregaServiceImpl(EntregaRepository repo, ClienteRepository repoCliente, EmailService emailService) {
         this.repo = repo;
+        this.repoCliente = repoCliente;
         this.emailService = emailService;
     }
 
@@ -29,25 +33,29 @@ public class EntregaServiceImpl implements EntregaService {
 
     @Override
     public Entrega crear(Entrega entrega) {
-        if (entrega == null) throw new RuntimeException("Datos nulos");
+        if (entrega == null || entrega.getCliente() == null) {
+            throw new RuntimeException("Datos de entrega o cliente nulos");
+        }
 
-        // VALIDACIÓN: Evitar ID de Orden duplicado
+        Long clienteId = entrega.getCliente().getId();
+        Cliente clienteExistente = repoCliente.findById(clienteId)
+                .orElseThrow(() -> new RuntimeException("Error: El cliente no existe."));
+
+        entrega.setCliente(clienteExistente);
+
+        if (entrega.getTrackingNumber() == null || entrega.getTrackingNumber().isEmpty()) {
+            entrega.setTrackingNumber("TRK-" + System.currentTimeMillis() % 1000000);
+        }
+
         if (repo.existsByOrderId(entrega.getOrderId())) {
-            throw new RuntimeException("Error: Ya existe una entrega con la Orden #" + entrega.getOrderId());
+            throw new RuntimeException("Error: Ya existe la Orden #" + entrega.getOrderId());
         }
 
         if (entrega.getStatus() == null) {
             entrega.setStatus(Entrega.Estado.PENDIENTE);
         }
 
-        Entrega guardada = repo.save(entrega);
-
-        String cuerpo = construirMensaje(guardada, "¡Tu pedido ha sido registrado!",
-                "Estamos preparando todo para procesar tu entrega lo antes posible.");
-
-        enviarNotificacion(guardada, "Confirmación de Pedido #" + guardada.getOrderId(), cuerpo);
-
-        return guardada;
+        return repo.save(entrega);
     }
 
     @Override
@@ -67,59 +75,42 @@ public class EntregaServiceImpl implements EntregaService {
             boolean cambioEstado = existente.getStatus() != entrega.getStatus();
             existente.setStatus(entrega.getStatus());
             existente.setTrackingNumber(entrega.getTrackingNumber());
-            existente.setEmail(entrega.getEmail());
 
             Entrega actualizada = repo.save(existente);
 
             if (cambioEstado) {
-                String titulo = "";
-                String nota = "";
-
-                switch (actualizada.getStatus()) {
-                    case ENVIADO:
-                        titulo = "¡Tu paquete está en camino! 🚚";
-                        nota = "El repartidor ya tiene tu pedido y se dirige a la dirección registrada.";
-                        break;
-                    case ENTREGADO:
-                        titulo = "¡Pedido entregado con éxito! ✅";
-                        nota = "Esperamos que disfrutes tu compra. Gracias por confiar en nosotros.";
-                        break;
-                    case CANCELADO:
-                        titulo = "Tu orden ha sido cancelada ❌";
-                        nota = "Te informamos que el envío ha sido anulado. Si tienes dudas, contáctanos.";
-                        break;
-                    default:
-                        titulo = "Actualización de tu pedido";
-                        nota = "Hay novedades en el proceso de tu entrega.";
-                }
+                String titulo = "Actualización de tu pedido #" + actualizada.getOrderId();
+                String nota = switch (actualizada.getStatus()) {
+                    case ENVIADO -> "¡Tu paquete está en camino! 🚚";
+                    case ENTREGADO -> "¡Pedido entregado con éxito! ✅";
+                    case CANCELADO -> "Tu orden ha sido cancelada ❌";
+                    default -> "Hay novedades en tu entrega.";
+                };
 
                 String cuerpo = construirMensaje(actualizada, titulo, nota);
-                enviarNotificacion(actualizada, "Novedades en tu Orden #" + actualizada.getOrderId(), cuerpo);
+                enviarNotificacion(actualizada, titulo, cuerpo);
             }
             return actualizada;
-        }).orElseThrow(() -> new RuntimeException("No encontrado"));
+        }).orElseThrow(() -> new RuntimeException("Entrega no encontrada con ID: " + id));
     }
-
 
     private String construirMensaje(Entrega e, String saludo, String notaEstado) {
         return saludo + "\n\n" +
-                "Detalles del envío:\n" +
-                "--------------------------------------\n" +
+                "Detalles:\n" +
                 "📦 Orden: #" + e.getOrderId() + "\n" +
                 "📍 Estado: " + e.getStatus() + "\n" +
                 "🏠 Dirección: " + e.getAddress() + "\n" +
-                "🔢 Seguimiento: " + (e.getTrackingNumber() != null ? e.getTrackingNumber() : "No asignado") + "\n" +
                 "--------------------------------------\n\n" +
-                notaEstado + "\n\n" +
-                "Atentamente,\n" +
-                "Sistema de Gestión de Entregas.";
+                notaEstado;
     }
 
     @Override
     public void eliminar(Long id) { repo.deleteById(id); }
 
     @Override
-    public Optional<Entrega> buscarPorTracking(String trackingNumber) { return repo.findByTrackingNumber(trackingNumber); }
+    public Optional<Entrega> buscarPorTracking(String trackingNumber) {
+        return repo.findByTrackingNumber(trackingNumber);
+    }
 
     @Override
     public Map<String, Long> obtenerEstadisticas() {
@@ -138,12 +129,12 @@ public class EntregaServiceImpl implements EntregaService {
             case ENVIADO   -> nuevo == Entrega.Estado.ENTREGADO || nuevo == Entrega.Estado.CANCELADO;
             default -> false;
         };
-        if (!esValido) throw new RuntimeException("Transición de estado no permitida");
+        if (!esValido) throw new RuntimeException("Transición de estado de " + actual + " a " + nuevo + " no permitida.");
     }
 
     private void enviarNotificacion(Entrega entrega, String asunto, String cuerpo) {
-        if (entrega.getEmail() != null && !entrega.getEmail().isEmpty()) {
-            emailService.enviarNotificacion(entrega.getEmail(), asunto, cuerpo);
+        if (entrega.getCliente() != null && entrega.getCliente().getEmail() != null) {
+            emailService.enviarNotificacion(entrega.getCliente().getEmail(), asunto, cuerpo);
         }
     }
 }

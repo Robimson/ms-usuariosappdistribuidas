@@ -3,6 +3,7 @@ package ec.edu.uteq.microservicios.msusuarios.mapper;
 import ec.edu.uteq.microservicios.msusuarios.api.model.EntregaCreateRequest;
 import ec.edu.uteq.microservicios.msusuarios.api.model.EntregaDto;
 import ec.edu.uteq.microservicios.msusuarios.api.model.EntregaUpdateRequest;
+import ec.edu.uteq.microservicios.msusuarios.model.Cliente;
 import ec.edu.uteq.microservicios.msusuarios.model.Entrega;
 import org.openapitools.jackson.nullable.JsonNullable;
 
@@ -26,12 +27,14 @@ public class EntregaMapper {
         dto.setId(e.getId());
         dto.setOrderId(e.getOrderId());
         dto.setAddress(e.getAddress());
-
         dto.setTrackingNumber(toJsonNullable(e.getTrackingNumber()));
-        dto.setEmail(toJsonNullable(e.getEmail()));
+
+        if (e.getCliente() != null) {
+            dto.setClienteId(e.getCliente().getId());
+            dto.setClienteNombre(e.getCliente().getNombre());
+        }
 
         if (e.getStatus() != null) {
-            // Convertimos el Enum de la Entidad al Enum del DTO
             dto.setStatus(EntregaDto.StatusEnum.fromValue(e.getStatus().name()));
         }
 
@@ -44,9 +47,13 @@ public class EntregaMapper {
         Entrega e = new Entrega();
         e.setOrderId(req.getOrderId());
         e.setAddress(req.getAddress());
-
         e.setTrackingNumber(fromJsonNullable(req.getTrackingNumber()));
-        e.setEmail(fromJsonNullable(req.getEmail()));
+
+        if (req.getClienteId() != null) {
+            Cliente c = new Cliente();
+            c.setId(req.getClienteId());
+            e.setCliente(c);
+        }
 
         if (req.getStatus() != null) {
             e.setStatus(Entrega.Estado.valueOf(req.getStatus().getValue()));
@@ -61,9 +68,13 @@ public class EntregaMapper {
         Entrega e = new Entrega();
         e.setOrderId(req.getOrderId());
         e.setAddress(req.getAddress());
-
         e.setTrackingNumber(fromJsonNullable(req.getTrackingNumber()));
-        e.setEmail(fromJsonNullable(req.getEmail()));
+
+        if (req.getClienteId() != null) {
+            Cliente c = new Cliente();
+            c.setId(req.getClienteId());
+            e.setCliente(c);
+        }
 
         if (req.getStatus() != null) {
             e.setStatus(Entrega.Estado.valueOf(req.getStatus().getValue()));
